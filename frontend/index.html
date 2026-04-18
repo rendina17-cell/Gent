@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gent — Generator Parts Lookup</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header>
+    <h1>Gent</h1>
+    <p class="tagline">Generator parts lookup — snap the placard, get part numbers &amp; prices.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1. Placard photo (optional)</h2>
+      <div class="upload-row">
+        <label for="placard-file" class="file-label">Choose image…</label>
+        <input type="file" id="placard-file" accept="image/png,image/jpeg,image/webp,image/gif" />
+        <span id="file-name" class="file-name">No file chosen</span>
+        <button id="extract-btn" type="button" disabled>Extract fields</button>
+      </div>
+      <div id="extract-status" class="status"></div>
+      <img id="placard-preview" class="preview" alt="" hidden />
+    </section>
+
+    <section class="card">
+      <h2>2. Generator info</h2>
+      <div class="grid">
+        <label>Make<input type="text" id="make" placeholder="Generac" /></label>
+        <label>Model<input type="text" id="model" placeholder="Guardian 7043" /></label>
+        <label>Serial<input type="text" id="serial" placeholder="" /></label>
+        <label>Engine make<input type="text" id="engine_make" placeholder="Generac G-Force" /></label>
+        <label>Engine model<input type="text" id="engine_model" placeholder="999cc" /></label>
+        <label>kW rating<input type="text" id="kw_rating" placeholder="22" /></label>
+        <label>Voltage<input type="text" id="voltage" placeholder="120/240" /></label>
+        <label>Phase<input type="text" id="phase" placeholder="1" /></label>
+        <label>Hz<input type="text" id="hz" placeholder="60" /></label>
+        <label>Year<input type="text" id="year" placeholder="" /></label>
+        <label class="wide">Other specs / notes<textarea id="other_specs" rows="2"></textarea></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3. What parts do you need?</h2>
+      <textarea id="parts_request" rows="3"
+        placeholder="all common maintenance parts — filters, plugs, belts"></textarea>
+      <button id="lookup-btn" type="button">Look up parts</button>
+    </section>
+
+    <section class="card" id="results-card" hidden>
+      <div class="disclaimer">
+        Estimates from web search — verify part numbers with your dealer before ordering.
+      </div>
+      <div id="results-message" class="message"></div>
+      <div id="results-container"></div>
+    </section>
+  </main>
+
+  <script src="/script.js"></script>
+</body>
+</html>
