@@ -329,7 +329,6 @@ def extract_placard(
         thinking={"type": "adaptive"},
         system=_PLACARD_SYSTEM,
         tools=[_PLACARD_TOOL],
-        tool_choice={"type": "tool", "name": "return_placard"},
         messages=[
             {
                 "role": "user",
