@@ -3,6 +3,11 @@ const FIELD_IDS = [
   "kw_rating", "voltage", "phase", "hz", "year", "other_specs",
 ];
 
+const PART_CATEGORIES = [
+  "Filters", "Ignition", "Fluids", "3-Year PM",
+  "Repair Primary", "Repair Ancillary", "Other",
+];
+
 const fileInput = document.getElementById("placard-file");
 const fileName = document.getElementById("file-name");
 const extractBtn = document.getElementById("extract-btn");
@@ -10,9 +15,32 @@ const extractStatus = document.getElementById("extract-status");
 const preview = document.getElementById("placard-preview");
 const lookupBtn = document.getElementById("lookup-btn");
 const partsRequest = document.getElementById("parts_request");
+const repairTarget = document.getElementById("repair_target");
+const repairRow = document.getElementById("repair-row");
+const customRow = document.getElementById("custom-row");
 const resultsCard = document.getElementById("results-card");
 const resultsMessage = document.getElementById("results-message");
-const resultsContainer = document.getElementById("results-container");
+const unitBanner = document.getElementById("unit-stats-banner");
+const repairBanner = document.getElementById("repair-config-banner");
+const partsContainer = document.getElementById("parts-container");
+const fluidsContainer = document.getElementById("fluids-container");
+const notesContainer = document.getElementById("notes-container");
+
+document.querySelectorAll('input[name="service_type"]').forEach((el) => {
+  el.addEventListener("change", updateConditionalFields);
+});
+updateConditionalFields();
+
+function updateConditionalFields() {
+  const t = currentServiceType();
+  repairRow.hidden = t !== "repair";
+  customRow.hidden = !(t === "custom" || t === "repair");
+}
+
+function currentServiceType() {
+  const checked = document.querySelector('input[name="service_type"]:checked');
+  return checked ? checked.value : "annual";
+}
 
 fileInput.addEventListener("change", () => {
   const file = fileInput.files[0];
@@ -59,13 +87,24 @@ extractBtn.addEventListener("click", async () => {
 
 lookupBtn.addEventListener("click", async () => {
   const body = collectFields();
-  body.parts_request = partsRequest.value.trim() || "all common maintenance parts";
+  body.service_type = currentServiceType();
+  body.repair_target = repairTarget.value.trim();
+  body.parts_request = partsRequest.value.trim();
+
+  if (body.service_type === "repair" && !body.repair_target) {
+    alert("Enter a repair target (e.g. 'water pump').");
+    return;
+  }
 
   lookupBtn.disabled = true;
   lookupBtn.textContent = "Searching…";
   resultsCard.hidden = false;
   resultsMessage.textContent = "";
-  resultsContainer.innerHTML = '<div class="status">Claude is searching the web for part numbers and prices. This may take 30–60 seconds…</div>';
+  unitBanner.hidden = true;
+  repairBanner.hidden = true;
+  partsContainer.innerHTML = '<div class="status">Claude is searching OEM portals, parts catalogs, and cross-reference databases. This typically takes 60–120 seconds…</div>';
+  fluidsContainer.innerHTML = "";
+  notesContainer.innerHTML = "";
 
   try {
     const res = await fetch("/api/lookup-parts", {
@@ -80,11 +119,11 @@ lookupBtn.addEventListener("click", async () => {
     const data = await res.json();
     renderResults(data);
   } catch (e) {
-    resultsContainer.innerHTML = "";
+    partsContainer.innerHTML = "";
     resultsMessage.textContent = `Lookup failed: ${e.message}`;
   } finally {
     lookupBtn.disabled = false;
-    lookupBtn.textContent = "Look up parts";
+    lookupBtn.textContent = "Generate Parts Report";
   }
 });
 
@@ -111,51 +150,143 @@ function setStatus(msg, cls) {
 }
 
 function renderResults(data) {
-  const parts = data.parts || [];
   resultsMessage.textContent = data.message || "";
 
-  if (parts.length === 0) {
-    resultsContainer.innerHTML = '<p>No parts returned.</p>';
-    return;
+  // Unit stats banner
+  const us = data.unit_stats;
+  if (us && (us.make_model || us.engine || us.serial)) {
+    unitBanner.innerHTML = `
+      <div class="unit-line"><span class="lbl">Unit:</span> ${escapeHtml(us.make_model || "")}</div>
+      ${us.engine ? `<div class="unit-line"><span class="lbl">Engine:</span> ${escapeHtml(us.engine)}</div>` : ""}
+      ${us.serial ? `<div class="unit-line"><span class="lbl">Serial:</span> ${escapeHtml(us.serial)}</div>` : ""}
+    `;
+    unitBanner.hidden = false;
   }
 
-  const rows = parts.map((p) => {
+  // Repair config banner
+  const rc = data.repair_config;
+  if (rc && (rc.repair_name || rc.pro_tip)) {
+    repairBanner.innerHTML = `
+      ${rc.repair_name ? `<div class="repair-name">Repair: ${escapeHtml(rc.repair_name)}</div>` : ""}
+      ${rc.pro_tip ? `<div class="pro-tip"><strong>Pro tip:</strong> ${escapeHtml(rc.pro_tip)}</div>` : ""}
+    `;
+    repairBanner.hidden = false;
+  }
+
+  // Parts grouped by category
+  const parts = data.parts || [];
+  if (parts.length === 0) {
+    partsContainer.innerHTML = '<p class="empty">No parts returned.</p>';
+  } else {
+    const groups = groupByCategory(parts);
+    partsContainer.innerHTML = `<h3 class="section-title">Parts</h3>` +
+      groups.map(({ category, items }) => renderPartsGroup(category, items)).join("");
+  }
+
+  // Fluid specs
+  const fluids = data.fluid_specs || [];
+  if (fluids.length > 0) {
+    const rows = fluids.map((f) => `
+      <tr>
+        <td>${escapeHtml(f.fluid_type || "")}</td>
+        <td>${escapeHtml(f.quantity || "")}</td>
+        <td>${escapeHtml(f.spec || "")}</td>
+        <td>${escapeHtml(f.notes || "")}</td>
+      </tr>`).join("");
+    fluidsContainer.innerHTML = `
+      <h3 class="section-title">Fluid Specs</h3>
+      <table>
+        <thead>
+          <tr><th>Fluid</th><th>Quantity</th><th>Spec</th><th>Notes</th></tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  } else {
+    fluidsContainer.innerHTML = "";
+  }
+
+  // Notes
+  if (data.notes) {
+    notesContainer.innerHTML = `
+      <h3 class="section-title">Technical Notes</h3>
+      <div class="notes">${escapeHtml(data.notes).replace(/\n/g, "<br>")}</div>`;
+  } else {
+    notesContainer.innerHTML = "";
+  }
+}
+
+function groupByCategory(parts) {
+  const map = new Map();
+  for (const p of parts) {
+    const cat = p.category || "Other";
+    if (!map.has(cat)) map.set(cat, []);
+    map.get(cat).push(p);
+  }
+  const ordered = [];
+  for (const cat of PART_CATEGORIES) {
+    if (map.has(cat)) {
+      ordered.push({ category: cat, items: map.get(cat) });
+      map.delete(cat);
+    }
+  }
+  for (const [cat, items] of map.entries()) {
+    ordered.push({ category: cat, items });
+  }
+  return ordered;
+}
+
+function renderPartsGroup(category, items) {
+  const rows = items.map((p) => {
     const priceRange = formatPrice(p.price_low_usd, p.price_high_usd);
     const src = p.source_url
       ? `<a href="${escapeAttr(p.source_url)}" target="_blank" rel="noopener noreferrer">link</a>`
       : "";
-    const confClass = p.confidence ? `conf-${p.confidence}` : "";
+    const verifiedCell = renderVerified(p);
+    const oem = p.unverified_reason && !p.oem_part_number
+      ? `<span class="unverified">${escapeHtml(p.unverified_reason)}</span>`
+      : escapeHtml(p.oem_part_number || "");
     return `
       <tr>
         <td>${escapeHtml(p.name || "")}</td>
-        <td>${escapeHtml(p.part_number || "")}</td>
-        <td>${escapeHtml(p.oem_or_aftermarket || "")}</td>
+        <td>${p.qty != null ? escapeHtml(String(p.qty)) : ""}</td>
+        <td>${oem}</td>
+        <td>${escapeHtml(p.cross_reference || "")}</td>
         <td>${priceRange}</td>
         <td>${src}</td>
+        <td>${verifiedCell}</td>
         <td>${escapeHtml(p.notes || "")}</td>
-        <td class="${confClass}">${escapeHtml(p.confidence || "")}</td>
       </tr>`;
   }).join("");
 
-  resultsContainer.innerHTML = `
+  return `
+    <h4 class="cat-title">${escapeHtml(category)}</h4>
     <table>
       <thead>
         <tr>
-          <th>Part</th><th>Part #</th><th>OEM/After</th><th>Price (USD)</th>
-          <th>Source</th><th>Notes</th><th>Confidence</th>
+          <th>Item</th><th>Qty</th><th>OEM Part #</th><th>Cross-Ref (Baldwin/NAPA)</th>
+          <th>Price (USD)</th><th>Source</th><th>Verified</th><th>Notes</th>
         </tr>
       </thead>
       <tbody>${rows}</tbody>
     </table>`;
 }
 
+function renderVerified(p) {
+  if (p.verified === true) return '<span class="ok">Verified</span>';
+  if (p.verified === false) {
+    const reason = p.unverified_reason || "MANUAL LOOKUP REQUIRED";
+    return `<span class="warn" title="${escapeAttr(reason)}">Unverified</span>`;
+  }
+  return "";
+}
+
 function formatPrice(low, high) {
   if (low == null && high == null) return "";
   if (low != null && high != null && low !== high) {
-    return `$${low.toFixed(2)} – $${high.toFixed(2)}`;
+    return `$${Number(low).toFixed(2)} – $${Number(high).toFixed(2)}`;
   }
   const v = low != null ? low : high;
-  return `$${v.toFixed(2)}`;
+  return `$${Number(v).toFixed(2)}`;
 }
 
 function escapeHtml(s) {

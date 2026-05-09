@@ -9,7 +9,7 @@
 <body>
   <header>
     <h1>Gent</h1>
-    <p class="tagline">Generator parts lookup — snap the placard, get part numbers &amp; prices.</p>
+    <p class="tagline">Generator parts identification — verified OEM numbers, cross-references, fluids, and ancillary kits.</p>
   </header>
 
   <main>
@@ -43,18 +43,40 @@
     </section>
 
     <section class="card">
-      <h2>3. What parts do you need?</h2>
-      <textarea id="parts_request" rows="3"
-        placeholder="all common maintenance parts — filters, plugs, belts"></textarea>
-      <button id="lookup-btn" type="button">Look up parts</button>
+      <h2>3. Service or repair</h2>
+      <div class="service-row">
+        <label class="chip"><input type="radio" name="service_type" value="monthly" /> Monthly</label>
+        <label class="chip"><input type="radio" name="service_type" value="annual" checked /> Annual</label>
+        <label class="chip"><input type="radio" name="service_type" value="3_year_pm" /> 3-Year PM</label>
+        <label class="chip"><input type="radio" name="service_type" value="repair" /> Repair</label>
+        <label class="chip"><input type="radio" name="service_type" value="custom" /> Custom</label>
+      </div>
+
+      <label id="repair-row" class="conditional" hidden>
+        Repair target
+        <input type="text" id="repair_target"
+          placeholder="e.g. water pump, alternator, injector, head gasket, turbocharger" />
+      </label>
+
+      <label id="custom-row" class="conditional" hidden>
+        Custom request
+        <textarea id="parts_request" rows="3"
+          placeholder="Describe what you need — e.g. 'all parts to replace the AVR and adjacent diodes'"></textarea>
+      </label>
+
+      <button id="lookup-btn" type="button">Generate Parts Report</button>
     </section>
 
     <section class="card" id="results-card" hidden>
       <div class="disclaimer">
-        Estimates from web search — verify part numbers with your dealer before ordering.
+        Estimates from web search. Always verify part numbers with your dealer using the unit's serial number before ordering.
       </div>
+      <div id="unit-stats-banner" class="unit-stats" hidden></div>
+      <div id="repair-config-banner" class="repair-config" hidden></div>
       <div id="results-message" class="message"></div>
-      <div id="results-container"></div>
+      <div id="parts-container"></div>
+      <div id="fluids-container"></div>
+      <div id="notes-container"></div>
     </section>
   </main>
 

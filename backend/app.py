@@ -52,9 +52,14 @@ async def extract_placard(image: UploadFile = File(...)) -> PlacardInfo:
 
 @app.post("/api/lookup-parts", response_model=PartsLookupResponse)
 async def lookup_parts(req: PartsLookupRequest) -> PartsLookupResponse:
-    placard = req.model_dump(exclude={"parts_request"})
+    placard = req.model_dump(exclude={"parts_request", "service_type", "repair_target"})
     try:
-        result = claude_client.lookup_parts(placard, req.parts_request)
+        result = claude_client.lookup_parts(
+            placard,
+            parts_request=req.parts_request,
+            service_type=req.service_type,
+            repair_target=req.repair_target,
+        )
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:

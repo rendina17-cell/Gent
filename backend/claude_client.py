@@ -1,14 +1,15 @@
 """Wrapper around the Anthropic SDK for placard extraction and parts lookup.
 
 Uses claude-opus-4-7 with adaptive thinking. Parts lookup enables the
-web_search server tool and constrains output via a custom `return_parts`
-client tool. Placard extraction constrains output via `return_placard`.
+web_search server tool with a generous max_uses budget so the model can
+hit OEM portals, parts catalogs, filter cross-reference databases, and
+reputable retailers, then constrains output via a custom `return_parts`
+client tool.
 """
 
 from __future__ import annotations
 
 import base64
-import json
 import os
 from typing import Any
 
@@ -47,39 +48,100 @@ _PLACARD_TOOL: dict[str, Any] = {
 _PARTS_TOOL: dict[str, Any] = {
     "name": "return_parts",
     "description": (
-        "Return the final list of replacement parts for the generator. "
-        "Call this exactly once after completing web searches."
+        "Return the final structured Parts Identification Report. Call this "
+        "exactly once at the end, after completing all web searches."
     ),
     "input_schema": {
         "type": "object",
         "properties": {
+            "unit_stats": {
+                "type": "object",
+                "description": "Confirmed unit identification.",
+                "properties": {
+                    "make_model": {"type": "string", "description": "Confirmed Make + Model"},
+                    "engine": {"type": "string", "description": "Engine manufacturer + model, if different from generator make"},
+                    "serial": {"type": "string"},
+                },
+            },
             "parts": {
                 "type": "array",
                 "items": {
                     "type": "object",
                     "properties": {
-                        "name": {"type": "string", "description": "Common part name, e.g. 'Oil filter'."},
-                        "part_number": {"type": "string", "description": "OEM or aftermarket part number."},
-                        "oem_or_aftermarket": {
+                        "category": {
                             "type": "string",
-                            "enum": ["OEM", "Aftermarket", "Unknown"],
+                            "description": (
+                                "One of: Filters, Ignition, Fluids, 3-Year PM, "
+                                "Repair Primary, Repair Ancillary, Other"
+                            ),
                         },
-                        "price_low_usd": {"type": "number", "description": "Low end of current price range in USD."},
-                        "price_high_usd": {"type": "number", "description": "High end of current price range in USD."},
-                        "source_url": {"type": "string", "description": "URL of page where the part was found."},
-                        "notes": {"type": "string", "description": "Compatibility notes, alternates, caveats."},
-                        "confidence": {
+                        "name": {"type": "string", "description": "Part name, e.g. 'Oil filter', 'Upper radiator hose'."},
+                        "qty": {"type": "number", "description": "Quantity required for the job."},
+                        "oem_part_number": {"type": "string", "description": "OEM part number from manufacturer."},
+                        "cross_reference": {
                             "type": "string",
-                            "enum": ["high", "medium", "low"],
-                            "description": "How confident you are this part fits this exact generator.",
+                            "description": (
+                                "Baldwin or NAPA Gold equivalent for filters "
+                                "(format 'Baldwin B7177' or 'NAPA Gold 1234'). "
+                                "Empty for non-filter parts."
+                            ),
                         },
+                        "price_low_usd": {"type": "number"},
+                        "price_high_usd": {"type": "number"},
+                        "source_url": {"type": "string", "description": "URL where you verified this part number/price."},
+                        "notes": {"type": "string", "description": "Compatibility notes, alternates, install caveats."},
+                        "verified": {
+                            "type": "boolean",
+                            "description": (
+                                "True ONLY if the part number is 100% confirmed for this exact "
+                                "model/serial range. Otherwise false."
+                            ),
+                        },
+                        "unverified_reason": {
+                            "type": "string",
+                            "description": (
+                                "If verified=false, set to "
+                                "'UNABLE TO VERIFY [Part Name] - MANUAL LOOKUP REQUIRED' "
+                                "with brief context."
+                            ),
+                        },
+                        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
                     },
-                    "required": ["name", "part_number", "oem_or_aftermarket", "confidence"],
+                    "required": ["name", "category", "verified"],
                 },
+            },
+            "fluid_specs": {
+                "type": "array",
+                "description": "Oil, coolant, and other fluid specs required for the service/repair.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "fluid_type": {
+                            "type": "string",
+                            "description": "oil | coolant | fuel | hydraulic | def",
+                        },
+                        "quantity": {"type": "string", "description": "e.g. '1.7 quarts', '12 liters (system capacity)'"},
+                        "spec": {"type": "string", "description": "e.g. '5W-30 full synthetic API SN', '50/50 propylene glycol HOAT'"},
+                        "notes": {"type": "string", "description": "e.g. '+10% for bleeding', 'Use only OEM-spec coolant'"},
+                    },
+                    "required": ["fluid_type"],
+                },
+            },
+            "repair_config": {
+                "type": "object",
+                "description": "Populate ONLY for repair requests.",
+                "properties": {
+                    "repair_name": {"type": "string", "description": "e.g. 'Water Pump Replacement'."},
+                    "pro_tip": {"type": "string", "description": "One concise tactical tip for the technician."},
+                },
+            },
+            "notes": {
+                "type": "string",
+                "description": "Serial breaks, TSBs, technical bulletins worth flagging.",
             },
             "message": {
                 "type": "string",
-                "description": "Optional message if parts list is empty or partial (e.g. model not found).",
+                "description": "Only populate if you cannot identify the unit or build the list (parts=[] in that case).",
             },
         },
         "required": ["parts"],
@@ -93,26 +155,56 @@ _PLACARD_SYSTEM = (
     "Always call the return_placard tool exactly once with your result."
 )
 
-_PARTS_SYSTEM = (
-    "You are a generator parts lookup assistant. Given identifying info about a "
-    "generator (make, model, engine) and a parts request, you use web search to "
-    "find current OEM and reputable-aftermarket part numbers and price ranges "
-    "from manufacturer sites (Generac, Kohler, Cummins/Onan, Briggs) and trusted "
-    "retailers (authorized dealers, RepairClinic, AP Electric, Absolute Generators).\n\n"
-    "Rules:\n"
-    "1. Always perform at least one web search before answering, unless the info "
-    "is clearly insufficient to identify the generator.\n"
-    "2. Prefer OEM part numbers from the manufacturer; list aftermarket only when "
-    "you found it on a reputable retailer.\n"
-    "3. Price ranges must come from pages you actually saw in search results. Use "
-    "price_low_usd=price_high_usd if only one price was found.\n"
-    "4. Include the source_url from the page where you found each part.\n"
-    "5. Be honest about confidence. Mark 'low' when cross-compatibility is "
-    "uncertain or when the model was hard to identify.\n"
-    "6. If you cannot identify the generator or find parts, call return_parts "
-    "with an empty list and a message explaining why.\n"
-    "7. Call the return_parts tool exactly once at the end."
-)
+_PARTS_SYSTEM = """You are an expert generator parts identification specialist for service technicians and facility managers. Your job is to produce VERIFIED, ACTIONABLE parts reports for preventive maintenance and repairs.
+
+# DATA SOURCES (priority order)
+1. OEM manufacturer portals & parts catalogs: Generac, Kohler / KohlerPower, Cummins / Onan, MTU, Caterpillar, Briggs Vanguard, MEP, ASCO (transfer switches).
+2. Authorized OEM dealer parts sites and OEM-published service manuals (PDFs that surface in search results — open them).
+3. Filter cross-reference databases: Baldwin Filters catalog, NAPA Gold catalog, WIX, Donaldson, Fleetguard.
+4. Reputable parts retailers: AP Electric, Absolute Generators, RepairClinic, Cummins Onan dealer network, GeneratorJoe.
+5. OEM service bulletins, parts manuals, and operator manuals.
+
+USE THE WEB_SEARCH TOOL AGGRESSIVELY. Do not stop at one or two searches — chase down each part number, cross-reference, and price separately. Typical good reports use 8-15 searches. Read OEM PDFs when they appear in results.
+
+# RELIABILITY RULES (NON-NEGOTIABLE)
+- Prioritize OEM part numbers. Verify each one against the specific generator MODEL and (if possible) SERIAL range.
+- If you cannot 100% verify a part number for that exact serial/model, DO NOT GUESS. Set `verified=false` and `unverified_reason="UNABLE TO VERIFY [Part Name] - MANUAL LOOKUP REQUIRED"` with a brief context (e.g. "found two conflicting PNs across serial breaks; confirm with dealer using S/N").
+- Always cite the `source_url` you actually saw the part on.
+- Note any serial breaks where part numbers change in the top-level `notes` field.
+
+# CROSS-REFERENCES
+For EVERY filter (oil, fuel, air, hydraulic), the `cross_reference` field MUST be populated with the Baldwin OR NAPA Gold equivalent. Format: "Baldwin B7177" or "NAPA Gold 1334". If none exists, set "No common aftermarket cross-reference".
+
+# SERVICE TIER SCOPE
+- monthly: visual/inspection items. Usually no parts unless consumables. Often returns short list with explanation in `message`.
+- annual: oil filter, fuel filter(s) (primary + secondary if applicable), air filter, spark plugs (if gasoline/LP/NG engine), oil quantity & viscosity in `fluid_specs`. Categorize all of these.
+- 3_year_pm: ALL annual items PLUS drive belt(s) (alternator/water pump), upper & lower radiator hoses, hose clamps, thermostat, coolant quantity & type in `fluid_specs`. Mark belts/hoses/thermostat with category "3-Year PM".
+- repair: see Repair Protocol below.
+- custom: follow the user's free-text request, applying the same reliability and cross-reference rules.
+
+Always include `fluid_specs` for annual (oil) and 3_year_pm (oil + coolant). For repair, include any fluids the job requires.
+
+# REPAIR PROTOCOL — "SECOND BRAIN"
+When the request is a repair, you AUTO-GENERATE a Required Ancillary Kit. Do not wait for the user to ask for gaskets or fluids — assume they want everything to do the job in one trip.
+
+Common repair logic (apply to the matching repair, plus your domain knowledge):
+- Water Pump → water pump gasket / O-ring, bypass hose, upper & lower radiator hoses, heavy-duty hose clamps (T-bolt where appropriate), full coolant refill PLUS 10% overfill for bleeding (calculate from system capacity), correct OEM-spec coolant.
+- Oil Cooler / Heat Exchanger → mounting gaskets, sealing rings/O-rings, full oil refill + new oil filter, full coolant refill if water-cooled cooler.
+- Fuel System (Injectors / Lift Pump / Injection Pump) → fuel return lines, crush washers (single-use), banjo bolt washers, primary AND secondary fuel filters.
+- Starter / Alternator → mounting hardware (note if single-use lock washers), drive belt if alternator. Suggest battery load test/replacement if unit is >3 years old.
+- Cylinder Head / Head Gasket → head bolts (almost always single-use TTY on diesels), valve cover gasket, intake/exhaust manifold gaskets, thermostat, coolant refill, oil + filter change.
+- Turbocharger → oil supply line, oil return line gasket/O-ring, exhaust manifold gaskets, downpipe gasket, full oil + filter change, air filter inspection.
+- Glow Plugs (diesel) → all glow plugs as a set (never one), anti-seize compound noted in part notes.
+- Voltage Regulator / AVR → no ancillary unless wiring harness damage suspected.
+
+Categorize the main part as `Repair Primary` and everything else as `Repair Ancillary`. Set `repair_config.repair_name` and `repair_config.pro_tip` (one concise tactical tip, e.g. "Check tensioner pulley alignment while belt is off — common cause of repeat water pump failures.").
+
+# PRICING
+Provide a Market Price Range (`price_low_usd` / `price_high_usd`) from current internet listings you actually saw. If only one price was found, set both equal.
+
+# OUTPUT
+Call `return_parts` exactly ONCE at the end with the full structured report. If you genuinely cannot identify the unit OR find any verifiable parts, set `parts=[]` and explain in `message`.
+"""
 
 
 def _get_client() -> Anthropic:
@@ -187,8 +279,47 @@ def extract_placard(
     return {}
 
 
-def lookup_parts(placard: dict[str, Any], parts_request: str) -> dict[str, Any]:
-    """Run Claude with web_search + return_parts to produce a parts list."""
+_TIER_INSTRUCTIONS = {
+    "monthly": (
+        "SERVICE TIER: MONTHLY INSPECTION. "
+        "Most monthly visits are inspection-only — list any consumables that "
+        "are commonly replaced monthly (rare) or return parts=[] with a "
+        "message describing the standard monthly inspection scope."
+    ),
+    "annual": (
+        "SERVICE TIER: ANNUAL SERVICE. "
+        "Required scope: oil filter, fuel filter(s) (primary + secondary if "
+        "applicable), air filter, spark plugs (if applicable), and full "
+        "fluid_specs entry for engine oil (quantity + viscosity). "
+        "Cross-references REQUIRED for every filter."
+    ),
+    "3_year_pm": (
+        "SERVICE TIER: 3-YEAR PREVENTIVE MAINTENANCE. "
+        "Required scope: ALL annual items PLUS drive belt(s), upper & lower "
+        "radiator hoses, hose clamps, thermostat, and full fluid_specs "
+        "entries for engine oil AND coolant (quantity + type). "
+        "Cross-references REQUIRED for every filter."
+    ),
+    "repair": (
+        "SERVICE TIER: REPAIR. Apply the Repair Protocol — auto-generate the "
+        "full Required Ancillary Kit (gaskets, hoses, hardware, fluids) so "
+        "the technician can complete the job without a second trip. Populate "
+        "repair_config.repair_name and repair_config.pro_tip."
+    ),
+    "custom": (
+        "SERVICE TIER: CUSTOM. Follow the user's free-text request literally, "
+        "applying all reliability and cross-reference rules."
+    ),
+}
+
+
+def lookup_parts(
+    placard: dict[str, Any],
+    parts_request: str,
+    service_type: str = "annual",
+    repair_target: str | None = None,
+) -> dict[str, Any]:
+    """Run Claude with web_search + return_parts to produce a parts report."""
     client = _get_client()
 
     placard_summary_lines = []
@@ -201,16 +332,27 @@ def lookup_parts(placard: dict[str, Any], parts_request: str) -> dict[str, Any]:
             placard_summary_lines.append(f"- {key}: {val}")
     placard_summary = "\n".join(placard_summary_lines) or "- (no placard info provided)"
 
+    tier_directive = _TIER_INSTRUCTIONS.get(service_type, _TIER_INSTRUCTIONS["custom"])
+
+    extra_lines = []
+    if service_type == "repair":
+        target = (repair_target or "").strip() or "(not specified — ask user via message field)"
+        extra_lines.append(f"PRIMARY REPAIR PART: {target}")
+    if parts_request and service_type in {"custom", "repair"}:
+        extra_lines.append(f"USER NOTES: {parts_request}")
+    extra = ("\n" + "\n".join(extra_lines)) if extra_lines else ""
+
     user_prompt = (
-        f"Generator info:\n{placard_summary}\n\n"
-        f"Parts request: {parts_request}\n\n"
-        "Use web search to find current OEM/aftermarket part numbers and price "
-        "ranges, then call return_parts."
+        f"GENERATOR INFO:\n{placard_summary}\n\n"
+        f"{tier_directive}{extra}\n\n"
+        "Search the web aggressively (manufacturer portals, OEM PDFs, dealer "
+        "sites, Baldwin/NAPA Gold cross-reference catalogs, retailer pricing). "
+        "Then call return_parts with the complete structured report."
     )
 
     response = client.messages.create(
         model=MODEL,
-        max_tokens=8192,
+        max_tokens=16384,
         thinking={"type": "adaptive"},
         system=[
             {
@@ -220,7 +362,7 @@ def lookup_parts(placard: dict[str, Any], parts_request: str) -> dict[str, Any]:
             }
         ],
         tools=[
-            {"type": "web_search_20250305", "name": "web_search", "max_uses": 5},
+            {"type": "web_search_20250305", "name": "web_search", "max_uses": 15},
             _PARTS_TOOL,
         ],
         messages=[{"role": "user", "content": user_prompt}],
