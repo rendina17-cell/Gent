@@ -166,6 +166,71 @@ button:hover:not(:disabled) { background: #1d4ed8; }
   font-size: 0.95rem;
 }
 
+.service-summary {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #d97706;
+  padding: 0.85rem 1rem;
+  margin-bottom: 0.9rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+
+.summary-headline {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #78350f;
+  margin-bottom: 0.4rem;
+}
+
+.summary-line {
+  margin: 0.18rem 0;
+  color: #1f2937;
+}
+
+.summary-line .lbl {
+  color: #475569;
+  font-weight: 600;
+  margin-right: 0.35rem;
+}
+
+.summary-line .muted, .summary-line.muted {
+  color: #6b7280;
+  font-weight: normal;
+}
+
+.brands-help {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.9rem;
+  font-size: 0.85rem;
+}
+
+.brands-help summary {
+  cursor: pointer;
+  color: #2563eb;
+  font-weight: 600;
+}
+
+.brands-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.7rem;
+  margin-top: 0.6rem;
+  color: #334155;
+}
+
+.brands-grid strong {
+  display: block;
+  color: #1f2a37;
+  margin-bottom: 0.15rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .unit-line { margin: 0.1rem 0; }
 .unit-line .lbl { color: #475569; font-weight: 600; margin-right: 0.4rem; }
 

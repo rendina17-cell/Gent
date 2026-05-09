@@ -21,6 +21,7 @@ const customRow = document.getElementById("custom-row");
 const resultsCard = document.getElementById("results-card");
 const resultsMessage = document.getElementById("results-message");
 const unitBanner = document.getElementById("unit-stats-banner");
+const summaryBanner = document.getElementById("service-summary-banner");
 const repairBanner = document.getElementById("repair-config-banner");
 const partsContainer = document.getElementById("parts-container");
 const fluidsContainer = document.getElementById("fluids-container");
@@ -101,8 +102,9 @@ lookupBtn.addEventListener("click", async () => {
   resultsCard.hidden = false;
   resultsMessage.textContent = "";
   unitBanner.hidden = true;
+  summaryBanner.hidden = true;
   repairBanner.hidden = true;
-  partsContainer.innerHTML = '<div class="status">Claude is searching OEM portals, parts catalogs, and cross-reference databases. This typically takes 60–120 seconds…</div>';
+  partsContainer.innerHTML = '<div class="status">Claude is searching OEM portals, parts catalogs, cross-reference databases, and retailer pricing. This typically takes 90–180 seconds — the model runs up to 20 web searches per request.</div>';
   fluidsContainer.innerHTML = "";
   notesContainer.innerHTML = "";
 
@@ -151,6 +153,8 @@ function setStatus(msg, cls) {
 
 function renderResults(data) {
   resultsMessage.textContent = data.message || "";
+  const parts = data.parts || [];
+  const fluids = data.fluid_specs || [];
 
   // Unit stats banner
   const us = data.unit_stats;
@@ -163,6 +167,9 @@ function renderResults(data) {
     unitBanner.hidden = false;
   }
 
+  // Service summary banner — totals, oil, coolant, coolant filter
+  renderSummaryBanner(data, parts, fluids);
+
   // Repair config banner
   const rc = data.repair_config;
   if (rc && (rc.repair_name || rc.pro_tip)) {
@@ -173,23 +180,12 @@ function renderResults(data) {
     repairBanner.hidden = false;
   }
 
-  // Parts grouped by category
-  const parts = data.parts || [];
-  if (parts.length === 0) {
-    partsContainer.innerHTML = '<p class="empty">No parts returned.</p>';
-  } else {
-    const groups = groupByCategory(parts);
-    partsContainer.innerHTML = `<h3 class="section-title">Parts</h3>` +
-      groups.map(({ category, items }) => renderPartsGroup(category, items)).join("");
-  }
-
-  // Fluid specs
-  const fluids = data.fluid_specs || [];
+  // Fluids FIRST (more visible than buried under parts)
   if (fluids.length > 0) {
     const rows = fluids.map((f) => `
       <tr>
         <td>${escapeHtml(f.fluid_type || "")}</td>
-        <td>${escapeHtml(f.quantity || "")}</td>
+        <td><strong>${escapeHtml(f.quantity || "")}</strong></td>
         <td>${escapeHtml(f.spec || "")}</td>
         <td>${escapeHtml(f.notes || "")}</td>
       </tr>`).join("");
@@ -205,7 +201,16 @@ function renderResults(data) {
     fluidsContainer.innerHTML = "";
   }
 
-  // Notes
+  // Parts grouped by category
+  if (parts.length === 0) {
+    partsContainer.innerHTML = '<p class="empty">No parts returned.</p>';
+  } else {
+    const groups = groupByCategory(parts);
+    partsContainer.innerHTML = `<h3 class="section-title">Parts</h3>` +
+      groups.map(({ category, items }) => renderPartsGroup(category, items)).join("");
+  }
+
+  // Technical notes
   if (data.notes) {
     notesContainer.innerHTML = `
       <h3 class="section-title">Technical Notes</h3>
@@ -213,6 +218,51 @@ function renderResults(data) {
   } else {
     notesContainer.innerHTML = "";
   }
+}
+
+function renderSummaryBanner(data, parts, fluids) {
+  let totalLow = data.total_price_low_usd;
+  let totalHigh = data.total_price_high_usd;
+  if (totalLow == null || totalHigh == null) {
+    let lo = 0, hi = 0, anyPriced = false;
+    for (const p of parts) {
+      if (p.price_low_usd != null) { lo += Number(p.price_low_usd); anyPriced = true; }
+      if (p.price_high_usd != null) { hi += Number(p.price_high_usd); anyPriced = true; }
+    }
+    if (anyPriced) { totalLow = lo; totalHigh = hi; }
+  }
+
+  const oil = fluids.find((f) => (f.fluid_type || "").toLowerCase().includes("oil"));
+  const coolant = fluids.find((f) => (f.fluid_type || "").toLowerCase().includes("coolant"));
+
+  const lines = [];
+  if (data.service_summary) {
+    lines.push(`<div class="summary-headline">${escapeHtml(data.service_summary)}</div>`);
+  }
+  if (totalLow != null && totalHigh != null) {
+    lines.push(`<div class="summary-line"><span class="lbl">Estimated parts cost:</span> <strong>${formatPrice(totalLow, totalHigh) || "—"}</strong> <span class="muted">(${parts.length} part${parts.length === 1 ? "" : "s"})</span></div>`);
+  } else if (parts.length) {
+    lines.push(`<div class="summary-line"><span class="lbl">Parts:</span> ${parts.length}</div>`);
+  }
+  if (oil) {
+    lines.push(`<div class="summary-line"><span class="lbl">Oil:</span> <strong>${escapeHtml(oil.quantity || "—")}</strong> ${oil.spec ? "of " + escapeHtml(oil.spec) : ""}</div>`);
+  }
+  if (coolant) {
+    lines.push(`<div class="summary-line"><span class="lbl">Coolant:</span> <strong>${escapeHtml(coolant.quantity || "—")}</strong> ${coolant.spec ? "of " + escapeHtml(coolant.spec) : ""}</div>`);
+  }
+  if (data.coolant_filter_required === true) {
+    lines.push(`<div class="summary-line"><span class="lbl">Coolant filter:</span> <strong>Required.</strong> ${escapeHtml(data.coolant_filter_note || "")}</div>`);
+  } else if (data.coolant_filter_required === false) {
+    lines.push(`<div class="summary-line muted"><span class="lbl">Coolant filter:</span> Not required for this engine.</div>`);
+  }
+
+  if (lines.length === 0) {
+    summaryBanner.hidden = true;
+    summaryBanner.innerHTML = "";
+    return;
+  }
+  summaryBanner.innerHTML = lines.join("");
+  summaryBanner.hidden = false;
 }
 
 function groupByCategory(parts) {

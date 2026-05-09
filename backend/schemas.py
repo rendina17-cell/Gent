@@ -78,6 +78,11 @@ class RepairConfig(BaseModel):
 
 class PartsLookupResponse(BaseModel):
     unit_stats: Optional[UnitStats] = None
+    service_summary: Optional[str] = None
+    total_price_low_usd: Optional[float] = None
+    total_price_high_usd: Optional[float] = None
+    coolant_filter_required: Optional[bool] = None
+    coolant_filter_note: Optional[str] = None
     parts: list[Part] = Field(default_factory=list)
     fluid_specs: list[FluidSpec] = Field(default_factory=list)
     repair_config: Optional[RepairConfig] = None
