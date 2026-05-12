@@ -288,13 +288,13 @@ Call `return_parts` exactly ONCE at the end with the full structured report. If 
 """
 
 
-def _get_client() -> Anthropic:
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
+def _get_client(api_key: str | None = None) -> Anthropic:
+    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
         raise RuntimeError(
             "ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key."
         )
-    return Anthropic(api_key=api_key)
+    return Anthropic(api_key=key)
 
 
 def _guess_media_type(filename: str | None, content_type: str | None) -> str:
@@ -317,9 +317,10 @@ def extract_placard(
     image_bytes: bytes,
     filename: str | None = None,
     content_type: str | None = None,
+    api_key: str | None = None,
 ) -> dict[str, Any]:
     """Run Claude vision against a placard photo, return extracted fields."""
-    client = _get_client()
+    client = _get_client(api_key)
     media_type = _guess_media_type(filename, content_type)
     b64 = base64.standard_b64encode(image_bytes).decode("ascii")
 
@@ -407,9 +408,10 @@ def lookup_parts(
     parts_request: str,
     service_type: str = "annual",
     repair_target: str | None = None,
+    api_key: str | None = None,
 ) -> dict[str, Any]:
     """Run Claude with web_search + return_parts to produce a parts report."""
-    client = _get_client()
+    client = _get_client(api_key)
 
     placard_summary_lines = []
     for key in [
