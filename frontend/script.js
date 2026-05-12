@@ -27,6 +27,32 @@ const partsContainer = document.getElementById("parts-container");
 const fluidsContainer = document.getElementById("fluids-container");
 const notesContainer = document.getElementById("notes-container");
 
+const apikeyToggle = document.getElementById("apikey-toggle");
+const apikeyPanel = document.getElementById("apikey-panel");
+const apikeyChevron = document.getElementById("apikey-chevron");
+const apikeyInput = document.getElementById("api-key-input");
+const apikeyClearBtn = document.getElementById("apikey-clear-btn");
+
+const LS_KEY = "gent_api_key";
+apikeyInput.value = localStorage.getItem(LS_KEY) || "";
+
+apikeyToggle.addEventListener("click", () => toggleApiKeyPanel());
+apikeyInput.addEventListener("input", () => {
+  const v = apikeyInput.value.trim();
+  if (v) localStorage.setItem(LS_KEY, v);
+  else localStorage.removeItem(LS_KEY);
+});
+apikeyClearBtn.addEventListener("click", () => {
+  apikeyInput.value = "";
+  localStorage.removeItem(LS_KEY);
+});
+
+function toggleApiKeyPanel(forceOpen) {
+  const open = forceOpen !== undefined ? forceOpen : apikeyPanel.hidden;
+  apikeyPanel.hidden = !open;
+  apikeyChevron.textContent = open ? "▼" : "▶";
+}
+
 document.querySelectorAll('input[name="service_type"]').forEach((el) => {
   el.addEventListener("change", updateConditionalFields);
 });
@@ -109,11 +135,22 @@ lookupBtn.addEventListener("click", async () => {
   notesContainer.innerHTML = "";
 
   try {
+    const apiKey = (localStorage.getItem(LS_KEY) || "").trim();
     const startRes = await fetch("/api/lookup-parts", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(apiKey ? { "X-Api-Key": apiKey } : {}),
+      },
       body: JSON.stringify(body),
     });
+    if (startRes.status === 402) {
+      toggleApiKeyPanel(true);
+      partsContainer.innerHTML = "";
+      resultsMessage.textContent =
+        "A new lookup requires your Anthropic API key. Enter it above and try again.";
+      return;
+    }
     if (!startRes.ok) {
       const err = await startRes.json().catch(() => ({ detail: startRes.statusText }));
       throw new Error(err.detail || `HTTP ${startRes.status}`);
