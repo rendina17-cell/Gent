@@ -157,9 +157,10 @@ lookupBtn.addEventListener("click", async () => {
     }
     const { job_id } = await startRes.json();
 
-    // Poll until complete or error
+    // Poll until complete or error (max 6 minutes)
+    const MAX_POLL_SECONDS = 360;
     let elapsed = 0;
-    while (true) {
+    while (elapsed < MAX_POLL_SECONDS) {
       await new Promise((r) => setTimeout(r, 4000));
       elapsed += 4;
       partsContainer.querySelector(".status") &&
@@ -177,6 +178,9 @@ lookupBtn.addEventListener("click", async () => {
       if (job.status === "error") {
         throw new Error(job.detail || "Lookup failed.");
       }
+    }
+    if (elapsed >= MAX_POLL_SECONDS) {
+      throw new Error("Lookup timed out after 6 minutes. The server may still be working — try refreshing.");
     }
   } catch (e) {
     partsContainer.innerHTML = "";

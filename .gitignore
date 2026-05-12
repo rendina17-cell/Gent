@@ -9,3 +9,5 @@ env/
 .idea/
 .vscode/
 cache.db
+cache.db-shm
+cache.db-wal
