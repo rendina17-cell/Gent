@@ -8,109 +8,143 @@
 </head>
 <body>
   <header>
-    <h1>Gent</h1>
-    <p class="tagline">Generator parts identification — verified OEM numbers, cross-references, fluids, and ancillary kits.</p>
+    <div class="header-inner">
+      <span class="brand-name">Gent</span>
+      <div class="brand-sep"></div>
+      <p class="tagline">Generator parts identification — verified OEM numbers, cross-references, fluids &amp; ancillary kits</p>
+    </div>
   </header>
 
   <main>
     <section class="card">
-      <h2>1. Placard photo (optional)</h2>
-      <div class="upload-row">
-        <label for="placard-file" class="file-label">Choose image…</label>
-        <input type="file" id="placard-file" accept="image/png,image/jpeg,image/webp,image/gif" />
-        <span id="file-name" class="file-name">No file chosen</span>
-        <button id="extract-btn" type="button" disabled>Extract fields</button>
+      <div class="card-header">
+        <span class="step-badge">1</span>
+        <h2>Placard Photo <span style="font-weight:400;opacity:.6;">(optional)</span></h2>
       </div>
-      <div id="extract-status" class="status"></div>
-      <img id="placard-preview" class="preview" alt="" hidden />
-    </section>
-
-    <section class="card">
-      <h2>2. Generator info</h2>
-      <details class="brands-help">
-        <summary>Supported generator brands (click to expand)</summary>
-        <div class="brands-grid">
-          <div>
-            <strong>Residential / standby</strong>
-            Generac (Guardian, Protector, EcoGen, PowerPact) · Kohler (RES/RESA, RCL, RDC2) · Cummins / Onan (RS, RX, QuietConnect) · Briggs &amp; Stratton · Champion · Westinghouse · Honeywell · Honda · Yamaha
-          </div>
-          <div>
-            <strong>Portable / inverter</strong>
-            Honda (EU/EM) · Yamaha (EF) · Champion · Predator · DuroMax · DuroStar · Pulsar · Wen · Firman · A-iPower · Powermate · Westinghouse · Powerstroke · Ryobi · Echo
-          </div>
-          <div>
-            <strong>Commercial / industrial</strong>
-            Cummins / Onan (DSF, DGFA, QSB, QSL, QSK) · Caterpillar (C7.1–C32, D-series) · Kohler-SDMO · MTU Onsite Energy / Rolls-Royce · FG Wilson · Olympian · Doosan · Atlas Copco · Multiquip / MQ Power · Pramac · Himoinsa · Aksa · Jubaili · HiPower · Iveco/FPT · Hyundai · Mitsubishi
-          </div>
-          <div>
-            <strong>Engine OEMs (often inside a gen set)</strong>
-            Perkins · John Deere PowerTech · Volvo Penta · Yanmar · Kubota · Detroit Diesel · Isuzu · Mitsubishi · Iveco/FPT · Doosan · Scania · Deutz
-          </div>
-          <div>
-            <strong>Marine</strong>
-            Onan marine · Northern Lights · Westerbeke · Phasor · Kohler marine · Yanmar marine · Mase
-          </div>
-          <div>
-            <strong>Alternators / ends</strong>
-            Stamford / CGT · Mecc Alte · Leroy Somer (Nidec) · Marathon Electric · Baldor (ABB) · Linz Electric
-          </div>
-          <div>
-            <strong>Transfer switches / controls</strong>
-            ASCO (300, 7000, 4000, 940) · Schneider / Square D · Eaton · GE Zenith · Russelectric · Generac (RTSW/RXSW) · Kohler (RXT/RDT/RDC) · Cummins (OTPC/OTEC) · Thomson · Woodward
-          </div>
+      <div class="card-body">
+        <div class="upload-row">
+          <label for="placard-file" class="file-label">Choose image…</label>
+          <input type="file" id="placard-file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <span id="file-name" class="file-name">No file chosen</span>
+          <button id="extract-btn" type="button" disabled>Extract fields</button>
         </div>
-      </details>
-      <div class="grid">
-        <label>Make<input type="text" id="make" placeholder="Generac" /></label>
-        <label>Model<input type="text" id="model" placeholder="Guardian 7043" /></label>
-        <label>Serial<input type="text" id="serial" placeholder="" /></label>
-        <label>Engine make<input type="text" id="engine_make" placeholder="Generac G-Force" /></label>
-        <label>Engine model<input type="text" id="engine_model" placeholder="999cc" /></label>
-        <label>kW rating<input type="text" id="kw_rating" placeholder="22" /></label>
-        <label>Voltage<input type="text" id="voltage" placeholder="120/240" /></label>
-        <label>Phase<input type="text" id="phase" placeholder="1" /></label>
-        <label>Hz<input type="text" id="hz" placeholder="60" /></label>
-        <label>Year<input type="text" id="year" placeholder="" /></label>
-        <label class="wide">Other specs / notes<textarea id="other_specs" rows="2"></textarea></label>
+        <div id="extract-status" class="status"></div>
+        <img id="placard-preview" class="preview" alt="" hidden />
       </div>
     </section>
 
     <section class="card">
-      <h2>3. Service or repair</h2>
-      <div class="service-row">
-        <label class="chip"><input type="radio" name="service_type" value="monthly" /> Monthly</label>
-        <label class="chip"><input type="radio" name="service_type" value="annual" checked /> Annual</label>
-        <label class="chip"><input type="radio" name="service_type" value="3_year_pm" /> 3-Year PM</label>
-        <label class="chip"><input type="radio" name="service_type" value="repair" /> Repair</label>
-        <label class="chip"><input type="radio" name="service_type" value="custom" /> Custom</label>
+      <div class="card-header">
+        <span class="step-badge">2</span>
+        <h2>Generator Info</h2>
       </div>
+      <div class="card-body">
+        <details class="brands-help">
+          <summary>Supported generator brands</summary>
+          <div class="brands-grid">
+            <div>
+              <strong>Residential / standby</strong>
+              Generac (Guardian, Protector, EcoGen, PowerPact) · Kohler (RES/RESA, RCL, RDC2) · Cummins / Onan (RS, RX, QuietConnect) · Briggs &amp; Stratton · Champion · Westinghouse · Honeywell · Honda · Yamaha
+            </div>
+            <div>
+              <strong>Portable / inverter</strong>
+              Honda (EU/EM) · Yamaha (EF) · Champion · Predator · DuroMax · DuroStar · Pulsar · Wen · Firman · A-iPower · Powermate · Westinghouse · Powerstroke · Ryobi · Echo
+            </div>
+            <div>
+              <strong>Commercial / industrial</strong>
+              Cummins / Onan (DSF, DGFA, QSB, QSL, QSK) · Caterpillar (C7.1–C32, D-series) · Kohler-SDMO · MTU Onsite Energy / Rolls-Royce · FG Wilson · Olympian · Doosan · Atlas Copco · Multiquip / MQ Power · Pramac · Himoinsa · Aksa · Jubaili · HiPower · Iveco/FPT · Hyundai · Mitsubishi
+            </div>
+            <div>
+              <strong>Engine OEMs</strong>
+              Perkins · John Deere PowerTech · Volvo Penta · Yanmar · Kubota · Detroit Diesel · Isuzu · Mitsubishi · Iveco/FPT · Doosan · Scania · Deutz
+            </div>
+            <div>
+              <strong>Marine</strong>
+              Onan marine · Northern Lights · Westerbeke · Phasor · Kohler marine · Yanmar marine · Mase
+            </div>
+            <div>
+              <strong>Alternators / Transfer switches</strong>
+              Stamford / CGT · Mecc Alte · Leroy Somer · Marathon · Baldor · ASCO · Schneider / Square D · Eaton · GE Zenith · Generac · Kohler · Cummins · Woodward
+            </div>
+          </div>
+        </details>
+        <div class="grid">
+          <label>Make<input type="text" id="make" placeholder="Generac" /></label>
+          <label>Model<input type="text" id="model" placeholder="Guardian 7043" /></label>
+          <label>Serial<input type="text" id="serial" placeholder="" /></label>
+          <label>Engine make<input type="text" id="engine_make" placeholder="Generac G-Force" /></label>
+          <label>Engine model<input type="text" id="engine_model" placeholder="999cc" /></label>
+          <label>kW rating<input type="text" id="kw_rating" placeholder="22" /></label>
+          <label>Voltage<input type="text" id="voltage" placeholder="120/240" /></label>
+          <label>Phase<input type="text" id="phase" placeholder="1" /></label>
+          <label>Hz<input type="text" id="hz" placeholder="60" /></label>
+          <label>Year<input type="text" id="year" placeholder="" /></label>
+          <label class="wide">Other specs / notes<textarea id="other_specs" rows="2"></textarea></label>
+        </div>
+      </div>
+    </section>
 
-      <label id="repair-row" class="conditional" hidden>
-        Repair target
-        <input type="text" id="repair_target"
-          placeholder="e.g. water pump, alternator, injector, head gasket, turbocharger" />
-      </label>
+    <section class="card">
+      <div class="card-header">
+        <span class="step-badge">3</span>
+        <h2>Service or Repair</h2>
+      </div>
+      <div class="card-body">
+        <div class="service-row">
+          <label class="chip"><input type="radio" name="service_type" value="monthly" /> Monthly</label>
+          <label class="chip"><input type="radio" name="service_type" value="annual" checked /> Annual</label>
+          <label class="chip"><input type="radio" name="service_type" value="3_year_pm" /> 3-Year PM</label>
+          <label class="chip"><input type="radio" name="service_type" value="repair" /> Repair</label>
+          <label class="chip"><input type="radio" name="service_type" value="custom" /> Custom</label>
+        </div>
 
-      <label id="custom-row" class="conditional" hidden>
-        Custom request
-        <textarea id="parts_request" rows="3"
-          placeholder="Describe what you need — e.g. 'all parts to replace the AVR and adjacent diodes'"></textarea>
-      </label>
+        <label id="repair-row" class="conditional" hidden>
+          Repair target
+          <input type="text" id="repair_target"
+            placeholder="e.g. water pump, alternator, injector, head gasket, turbocharger" />
+        </label>
 
-      <button id="lookup-btn" type="button">Generate Parts Report</button>
+        <label id="custom-row" class="conditional" hidden>
+          Custom request
+          <textarea id="parts_request" rows="3"
+            placeholder="Describe what you need — e.g. 'all parts to replace the AVR and adjacent diodes'"></textarea>
+        </label>
+
+        <button id="lookup-btn" type="button">Generate Parts Report</button>
+      </div>
+    </section>
+
+    <section class="card" id="apikey-card">
+      <div class="card-header" id="apikey-toggle" style="cursor:pointer;user-select:none;">
+        <span class="step-badge" id="apikey-chevron">▶</span>
+        <h2>Use your own Anthropic API key <span style="font-weight:400;opacity:.6;">(required for new lookups)</span></h2>
+      </div>
+      <div class="card-body" id="apikey-panel" hidden>
+        <div class="disclaimer">Your key is sent with this request only and never stored on our servers. Get one at <a href="https://console.anthropic.com/" target="_blank" rel="noopener noreferrer">console.anthropic.com</a>.</div>
+        <div class="upload-row" style="margin-top:.75rem;">
+          <input type="password" id="api-key-input" placeholder="sk-ant-…" autocomplete="off" style="flex:1;min-width:0;" />
+          <button id="apikey-clear-btn" type="button">Clear</button>
+        </div>
+      </div>
     </section>
 
     <section class="card" id="results-card" hidden>
-      <div class="disclaimer">
-        Estimates from web search. Always verify part numbers with your dealer using the unit's serial number before ordering.
+      <div class="card-header">
+        <span class="step-badge">✓</span>
+        <h2>Parts Report</h2>
       </div>
-      <div id="unit-stats-banner" class="unit-stats" hidden></div>
-      <div id="service-summary-banner" class="service-summary" hidden></div>
-      <div id="repair-config-banner" class="repair-config" hidden></div>
-      <div id="results-message" class="message"></div>
-      <div id="fluids-container"></div>
-      <div id="parts-container"></div>
-      <div id="notes-container"></div>
+      <div class="card-body">
+        <div class="disclaimer">
+          Estimates from web search. Always verify part numbers with your dealer using the unit's serial number before ordering.
+        </div>
+        <div id="unit-stats-banner" class="unit-stats" hidden></div>
+        <div id="service-summary-banner" class="service-summary" hidden></div>
+        <div id="repair-config-banner" class="repair-config" hidden></div>
+        <div id="results-message" class="message"></div>
+        <div id="fluids-container"></div>
+        <div id="parts-container"></div>
+        <div id="notes-container"></div>
+      </div>
     </section>
   </main>
 
