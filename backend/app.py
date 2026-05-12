@@ -88,10 +88,10 @@ async def lookup_parts(
             )
             try:
                 validated = PartsLookupResponse(**result).model_dump()
+                cache.put(cache_key, validated)
             except Exception:
                 log.exception("Malformed parts lookup result: %s", result)
                 validated = PartsLookupResponse(parts=[], message="Model returned malformed parts data.").model_dump()
-            cache.put(cache_key, validated)
             _jobs[job_id] = {"status": "complete", "result": validated}
         except RuntimeError as e:
             _jobs[job_id] = {"status": "error", "detail": str(e)}
@@ -99,7 +99,7 @@ async def lookup_parts(
             log.exception("lookup_parts failed")
             _jobs[job_id] = {"status": "error", "detail": f"Parts lookup failed: {e}"}
 
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     loop.run_in_executor(_executor, _run)
 
     return JSONResponse({"job_id": job_id})
