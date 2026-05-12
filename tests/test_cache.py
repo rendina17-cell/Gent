@@ -1,4 +1,5 @@
 # tests/test_cache.py
+import threading
 import pytest
 import backend.cache as cache_mod
 
@@ -6,11 +7,12 @@ import backend.cache as cache_mod
 @pytest.fixture(autouse=True)
 def isolated_cache(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    cache_mod._conn = None
+    cache_mod._local = threading.local()
     yield
-    if cache_mod._conn:
-        cache_mod._conn.close()
-        cache_mod._conn = None
+    conn = getattr(cache_mod._local, "conn", None)
+    if conn:
+        conn.close()
+    cache_mod._local = threading.local()
 
 
 def test_get_returns_none_on_miss():
