@@ -11,11 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import claude_client
+from backend import cache, claude_client
 from backend.schemas import PartsLookupRequest, PartsLookupResponse, PlacardInfo
 
 load_dotenv()
@@ -59,10 +59,22 @@ async def extract_placard(image: UploadFile = File(...)) -> PlacardInfo:
 
 
 @app.post("/api/lookup-parts")
-async def lookup_parts(req: PartsLookupRequest) -> JSONResponse:
+async def lookup_parts(
+    req: PartsLookupRequest,
+    x_api_key: str | None = Header(default=None, alias="X-Api-Key"),
+) -> JSONResponse:
     job_id = str(uuid.uuid4())
-    _jobs[job_id] = {"status": "pending"}
 
+    cache_key = cache.make_key(req.model_dump())
+    cached = cache.get(cache_key)
+    if cached is not None:
+        _jobs[job_id] = {"status": "complete", "result": cached}
+        return JSONResponse({"job_id": job_id})
+
+    if not x_api_key:
+        raise HTTPException(status_code=402, detail="api_key_required")
+
+    _jobs[job_id] = {"status": "pending"}
     placard = req.model_dump(exclude={"parts_request", "service_type", "repair_target"})
 
     def _run() -> None:
@@ -72,12 +84,14 @@ async def lookup_parts(req: PartsLookupRequest) -> JSONResponse:
                 parts_request=req.parts_request,
                 service_type=req.service_type,
                 repair_target=req.repair_target,
+                api_key=x_api_key,
             )
             try:
                 validated = PartsLookupResponse(**result).model_dump()
             except Exception:
                 log.exception("Malformed parts lookup result: %s", result)
                 validated = PartsLookupResponse(parts=[], message="Model returned malformed parts data.").model_dump()
+            cache.put(cache_key, validated)
             _jobs[job_id] = {"status": "complete", "result": validated}
         except RuntimeError as e:
             _jobs[job_id] = {"status": "error", "detail": str(e)}
