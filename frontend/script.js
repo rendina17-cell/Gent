@@ -109,17 +109,38 @@ lookupBtn.addEventListener("click", async () => {
   notesContainer.innerHTML = "";
 
   try {
-    const res = await fetch("/api/lookup-parts", {
+    const startRes = await fetch("/api/lookup-parts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
-      throw new Error(err.detail || `HTTP ${res.status}`);
+    if (!startRes.ok) {
+      const err = await startRes.json().catch(() => ({ detail: startRes.statusText }));
+      throw new Error(err.detail || `HTTP ${startRes.status}`);
     }
-    const data = await res.json();
-    renderResults(data);
+    const { job_id } = await startRes.json();
+
+    // Poll until complete or error
+    let elapsed = 0;
+    while (true) {
+      await new Promise((r) => setTimeout(r, 4000));
+      elapsed += 4;
+      partsContainer.querySelector(".status") &&
+        (partsContainer.querySelector(".status").textContent =
+          `Claude is searching… (${elapsed}s elapsed)`);
+
+      const pollRes = await fetch(`/api/job/${job_id}`);
+      if (!pollRes.ok) throw new Error(`Poll failed: HTTP ${pollRes.status}`);
+      const job = await pollRes.json();
+
+      if (job.status === "complete") {
+        renderResults(job.result);
+        break;
+      }
+      if (job.status === "error") {
+        throw new Error(job.detail || "Lookup failed.");
+      }
+    }
   } catch (e) {
     partsContainer.innerHTML = "";
     resultsMessage.textContent = `Lookup failed: ${e.message}`;
